@@ -15,7 +15,7 @@ App Android qui enregistre le niveau sonore ambiant toute la nuit, détecte les 
 
 - Source : micro du téléphone via `AudioRecord` (PCM brut), **pas** l'API `MediaRecorder.getMaxAmplitude()` (résolution trop grossière).
 - Calcul du **Leq équivalent** (niveau RMS) par fenêtre, converti en dB SPL **calibré** :
-  - calibration par défaut (offset approximatif du micro) réglable finement par l'utilisateur avec un sonomètre de référence si besoin ;
+  - calibration par défaut (offset approximatif du micro, 90 dB) réglable finement par l'utilisateur avec un sonomètre de référence si besoin — plage de réglage 60–150 dB avec saisie exacte (offset typique d'un micro de smartphone : ~110–130 dB) ;
   - valeur affichée : dB(A) si possible (pondération A appliquée en logiciel via filtres IEC 61672), sinon dB FS + offset.
 - Plage cible : 25 à 110 dB ; résolution 0,1 dB.
 

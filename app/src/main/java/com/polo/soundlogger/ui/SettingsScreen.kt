@@ -7,11 +7,15 @@ import android.provider.Settings
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Card
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -68,9 +72,29 @@ fun SettingsScreen() {
                 )
                 Slider(
                     value = settings.calibrationOffsetDb.toFloat(),
-                    onValueChange = { repo.update { copy(calibrationOffsetDb = it.toDouble().let { v -> kotlin.math.round(v * 2) / 2 }) } },
-                    valueRange = 60f..120f,
-                    steps = 119
+                    onValueChange = {
+                        repo.update {
+                            copy(calibrationOffsetDb = it.toDouble().let { v -> kotlin.math.round(v * 2) / 2 })
+                        }
+                    },
+                    valueRange = 60f..150f,
+                    steps = 179
+                )
+                // Saisie exacte de l'offset (calibration fine contre un sonomètre de référence)
+                var calibText by remember(settings.calibrationOffsetDb) {
+                    mutableStateOf(String.format(Locale.US, "%.1f", settings.calibrationOffsetDb))
+                }
+                OutlinedTextField(
+                    value = calibText,
+                    onValueChange = { t ->
+                        calibText = t
+                        t.toDoubleOrNull()?.let { v ->
+                            if (v in 60.0..150.0) repo.update { copy(calibrationOffsetDb = v) }
+                        }
+                    },
+                    label = { Text("Offset exact (60–150 dB)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
         }
