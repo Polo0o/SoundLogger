@@ -47,7 +47,8 @@ fun hasAllPermissions(context: android.content.Context): Boolean =
 
 /**
  * Écran principal (spec §4.1) : démarrer/arrêter la nuit, niveau courant,
- * paramétrage des événements (TODO v0.2).
+ * chronomètre + horloge pendant la session, niveau ambiant en direct hors session,
+ * paramétrage des événements (DetectionDialog), rappel de session programmée.
  */
 @Composable
 fun HomeScreen() {

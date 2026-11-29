@@ -6,10 +6,10 @@
 - [x] Cloner le dépôt, ajouter le Gradle wrapper (`gradle wrapper --gradle-version 8.7`).
 - [x] `./gradlew assembleDebug` : compilation OK (material-icons-extended ajouté, insertSample suspend déplacé dans une coroutine).
 
-## Étape 1 — Acquisition de confiance (fait côté code ; smoke test à valider sur device)
-- [ ] Smoke test sur téléphone réel : procédure écrite dans `docs/TEST_SMOKE.md` (adb, ≥ 30 min écran verrouillé, contrôle des discontinuités) — **à exécuter sur un téléphone réel**.
+## Étape 1 — Acquisition de confiance (fait)
+- [x] Smoke test : procédure dans `docs/TEST_SMOKE.md` ; exécuté sur émulateur Android 16 (**36 min écran verrouillé**, 8063 échantillons, wake lock + notif FGS OK) ; vérifications complémentaires sur **Fairphone 3 réel** (install adb, niveau ambiant en direct, calibration auto — voir `docs/TEST_SMOKE.md`). Reste à valider : ≥ 30 min sur téléphone réel en conditions réelles de nuit.
 - [x] Notification permanente + immunité Doze (wake lock partiel + demande d'exemption d'optimisation batterie dans Réglages).
-- [x] Calibration : `calibrationOffsetDb` exposé dans les réglages + aide (sonomètre de référence), persisté via `SettingsRepository`.
+- [x] Calibration : `calibrationOffsetDb` exposé dans les réglages + aide (sonomètre de référence), persisté via `SettingsRepository`, **appliquée en direct** ; plage 60–150 dB + saisie exacte + **calibration automatique** (saisie du niveau de référence, mesure Leq brut 10 s, calcul de l'offset).
 - [x] Pondération A logicielle (filtres IEC 61672, `AWeightingFilter`) + tests unitaires ; vrais min/max par sous-fenêtres dans `SoundLevelMeter`.
 
 ## Étape 2 — Détection d'événements complète (fait)
@@ -33,6 +33,17 @@
 - [x] Modal de paramétrage des événements sur l'écran principal (`DetectionDialog`, spec §4.1 : seuil absolu slider, ΔdB relatif, durées min/calme) + affichage de la référence mesurée t0+15→t0+30 min pendant l'enregistrement.
 - [x] Suppression auto au-delà de N nuits (réglage rétention, 0 = illimité, appliquée à la clôture de session).
 
-## Étape 6 — Release v1 (en cours)
+## Étape 6 — Release v1 (fait)
 - [x] Critères d'acceptation (docs/SPECIFICATIONS.md §8) : 2 validé au smoke test (36 min écran verrouillé, émulateur) ; 1, 4 couverts par tests unitaires + mesure ; 5 export CSV en place ; 6 mesuré (~7 Mo/nuit) et critère corrigé dans les specs (incohérence 115 200 points vs 5 Mo/30 nuits).
-- [ ] APK signé, tag v0.1.0.
+- [x] APK signé (keystore local hors dépôt, env `SOUNDLOGGER_KEYSTORE*`) + **tag v0.1.0 poussé**.
+
+## Post-v0.1.0 — améliorations déjà faites (voir git log)
+- [x] Chronomètre de session + heure actuelle pendant la nuit en cours (écran Nuit) ; notification avec compteur de temps + niveau courant (1×/s).
+- [x] Niveau ambiant affiché **en direct sans enregistrer** (écran Nuit + Réglages) pour le réglage de calibration.
+- [x] Calibration en direct (service + aperçu), plage élargie 60–150 dB, saisie exacte, calibration automatique 10 s (vérifiée sur FP3 : réf 38 dB → offset 112,4 dB → affichage 38,0 dB).
+- [x] Écran Réglages rendu scrollable (petits écrans).
+
+## Prochaines pistes (non faites)
+- [ ] Smoke test ≥ 30 min sur téléphone réel en conditions réelles (branchement nuit) + contrôle des discontinuités > 1 s.
+- [ ] Migration Room propre (remplacer `fallbackToDestructiveMigration`) avant toute diffusion large.
+- [ ] Test « service tué → relance + discontinuité marquée » sur device réel (chemin de code en place : clôture des nuits orphelines au redémarrage).

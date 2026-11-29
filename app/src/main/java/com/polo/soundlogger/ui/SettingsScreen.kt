@@ -31,9 +31,10 @@ import com.polo.soundlogger.service.NightScheduler
 import java.util.Locale
 
 /**
- * Paramètres (spec §4.4) : fréquence d'échantillonnage (100–1000 ms, défaut 250)
- * et calibration du micro (offset dB, à affiner avec un sonomètre de référence).
- * TODO v0.2 : heures auto start/stop, seuils de détection, thème, rétention.
+ * Paramètres (spec §4.4) : fréquence d'échantillonnage (100–1000 ms, défaut 250),
+ * calibration du micro (offset 60–150 dB en direct + calibration automatique 10 s),
+ * session programmée auto start/stop, rétention, exemption optimisation batterie.
+ * TODO : thème clair (sombre par défaut).
  */
 @Composable
 fun SettingsScreen() {

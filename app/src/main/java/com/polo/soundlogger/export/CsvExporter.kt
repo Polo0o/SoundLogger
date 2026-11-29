@@ -13,7 +13,7 @@ import java.time.ZoneId
 /**
  * Export CSV par nuit (spec §5) : night_YYYY-MM-DD.csv,
  * timestamp ISO-8601 + dB, partageable via intent (mail, Drive...).
- * NOTE: nécessite un FileProvider déclaré dans le manifest (TODO v0.2).
+ * FileProvider déclaré dans le manifest + res/xml/file_paths.xml.
  */
 object CsvExporter {
 

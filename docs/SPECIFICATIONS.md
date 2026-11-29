@@ -63,6 +63,8 @@ App Android qui enregistre le niveau sonore ambiant toute la nuit, détecte les 
 ### 4.1 Écran principal
 - Grand bouton **Démarrer / Arrêter la nuit**.
 - Niveau courant (dB) en temps réel, indicateur d'enregistrement.
+- **Niveau ambiant en direct même sans enregistrer** (si permission micro accordée), pour le réglage de calibration.
+- Pendant la session : **heure actuelle et durée écoulée (chronomètre)**, rafraîchies chaque seconde.
 - Rappel de la session programmée si active.
 - **Paramétrage des événements** (modal dédiée). Deux modes de détection au choix :
   1. **Seuil absolu** : événement dès que le niveau dépasse un seuil fixe déterminé par l'utilisateur (ex. 55 dB), réglable par slider + saisie fine.
@@ -109,7 +111,7 @@ App Android qui enregistre le niveau sonore ambiant toute la nuit, détecte les 
 - Kotlin, Jetpack Compose, MVVM.
 - `AudioRecord` 16 kHz/16 bits mono, fenêtre 250 ms, calcul RMS + pondération A.
 - Foreground service (type `microphone`), WorkManager pour sessions programmées.
-- Room + export CSV ; bibliothèque de tracé : Vico ou MPAndroidChart.
+- Room + export CSV ; tracé de la courbe : **Canvas Compose maison** (`ui/NightChart.kt` : zoom/pan, couleur par plage, marqueurs) — le choix indicatif Vico/MPAndroidChart a été remplacé par un Canvas custom (zéro dépendance, contrôle total du rendu).
 - Tests : mesure de nuit simulée (fichier WAV injecté), test service tué/redémarré, test volume de données.
 
 ## 8. Critères d'acceptation

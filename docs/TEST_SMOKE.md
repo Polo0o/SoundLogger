@@ -65,6 +65,18 @@ et wake lock actif.
 - Stockage mesuré : ~60 octets/échantillon en WAL Room → ~7 Mo par nuit de 8 h
   (115 200 points). Voir la note du critère 6 dans `docs/SPECIFICATIONS.md` §8.
 
+## Vérifications sur Fairphone 3 réel (27/11/2026, Android 13, adb `A209Q5V10201`)
+
+- Install debug OK, `pm grant` RECORD_AUDIO + POST_NOTIFICATIONS OK, app lancée sans crash.
+- Écran Nuit : **niveau ambiant affiché en direct sans enregistrer** (« Niveau ambiant : 26.4 dB » à offset 120).
+- Calibration appliquée en direct : offset 120 → 26,4 dB ; offset 133,5 → 40,1 dB (slider, sans relancer).
+- **Calibration automatique** (réf sonomètre 38 dB, mesure 10 s) : Leq brut −74,4 dBFS →
+  offset 112,4 dB appliqué → écran Nuit affiche « Niveau ambiant : **38.0 dB** » (coïncide
+  avec le sonomètre Netatmo).
+- Exemption optimisation batterie : « ignorée (OK) » dans Réglages.
+- Reste à faire en conditions réelles de nuit : session ≥ 30 min téléphone branché, écran
+  verrouillé, contrôle des discontinuités > 1 s (commande `run-as` ci-dessus).
+
 ## Note calibration (étape 1)
 
 Placer le téléphone à côté d'un sonomètre de référence, lire les deux valeurs,

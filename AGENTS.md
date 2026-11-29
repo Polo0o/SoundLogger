@@ -18,26 +18,30 @@ App Android qui mesure le bruit ambiant pendant toute la nuit (téléphone branc
 7. Historique conservé par défaut sans limite (~300 Ko/nuit max en CSV).
 
 ## Structure du dépôt
-- `docs/` : CONTEXTE.md, SPECIFICATIONS.md — lire en premier.
+- `docs/` : CONTEXTE.md, SPECIFICATIONS.md, TEST_SMOKE.md — lire en premier.
 - `app/src/main/java/com/polo/soundlogger/` :
-  - `audio/SoundLevelMeter.kt` : AudioRecord 16 kHz/16 bits/mono, fenêtre 250 ms (réglable 100–1000 ms), RMS → dB + offset de calibration.
-  - `detection/EventDetector.kt` : machine à états de détection, 2 modes (invariant 3).
-  - `service/RecordingService.kt` : service foreground microphone, notification permanente, wake lock partiel, START_STICKY ; met à jour `RecordingServiceController` (StateFlows) pour l'UI.
-  - `data/` : Room (Night, Sample, NightDao, AppDatabase).
-  - `export/CsvExporter.kt` : export + intent de partage (FileProvider non encore déclaré).
-  - `ui/` : Compose, 4 écrans (Nuit, Rapport, Historique, Réglages) + navigation.
-- Stack : Kotlin, Compose, Room (KSP), AGP 8.5.2, minSdk 29, targetSdk 34.
+  - `audio/SoundLevelMeter.kt` : AudioRecord 16 kHz/16 bits/mono, fenêtre 250 ms (réglable 100–1000 ms), pondération A appliquée en flux, RMS → dB + offset de calibration (`var`, appliqué en direct ; `floorDb` pour la mesure brute).
+  - `audio/AWeightingFilter.kt` : pondération A IEC 61672 (filtres numériques, normalisée 0 dB à 1 kHz), pur JVM + tests.
+  - `audio/AmbientMeasure.kt` : mesure du Leq brut sur N secondes pour la calibration automatique (`leqDb` pur JVM + test).
+  - `detection/EventDetector.kt` : machine à états de détection, 2 modes (invariant 3), Leq/max de l'événement, écart à la moyenne de nuit, événements tronqués.
+  - `service/RecordingService.kt` : service foreground microphone, notification permanente (compteur + niveau 1×/s), wake lock partiel, START_STICKY, clôture des nuits orphelines au redémarrage ; met à jour `RecordingServiceController` (StateFlows : isRecording, currentLevel, referenceDb, sessionStartMs).
+  - `service/NightScheduler.kt` : WorkManager auto start/stop + `StartNightWorker`/`StopNightWorker` + `BootReceiver` (reboot).
+  - `data/` : Room DB v3 (Night avec `label`, Sample, Event, NightDao, AppDatabase — `fallbackToDestructiveMigration` en dev), `SettingsRepository` (SharedPreferences + StateFlow), `NightStats` (Leq, min/max, L10/L50/L90, heure la plus bruyante).
+  - `export/CsvExporter.kt` : export CSV + intent de partage via FileProvider (déclaré : `res/xml/file_paths.xml` + manifest).
+  - `ui/` : Compose, 4 écrans (Nuit, Rapport, Historique, Réglages) + navigation (`SoundLoggerApp`), `NightChart` (courbe Canvas zoomable), `LiveLevel` (niveau ambiant en direct), `DetectionDialog` (paramétrage des événements), `HomeScreen` (chronomètre + horloge).
+- Tests : `app/src/test/` — 13 tests JVM (`AWeightingFilterTest`, `EventDetectorTest`, `NightStatsTest`, `AmbientMeasureTest`) via `./gradlew testDebugUnitTest`.
+- Stack : Kotlin, Compose, Room (KSP), WorkManager, Gradle wrapper 8.7, AGP 8.5.2, Kotlin 1.9.24, minSdk 29, targetSdk 34. Build local : JDK 17+ (JDK 21 OK), `ANDROID_HOME` ou `local.properties` (`sdk.dir`, gitignoré).
 
 ## Conventions
-- Kotlin, style officiel, MVVM. Commentaires du squelette : `TODO v0.2` = fonctionnalité à implémenter, `NOTE v0.2` = point d'attention.
+- Kotlin, style officiel, MVVM.
 - Toute modification de comportement doit d'abord mettre à jour `docs/SPECIFICATIONS.md` si elle change une spec, puis le code.
 - Messages de commit : `docs:`, `build:`, `feat:`, `fix:` … en français ou anglais court.
-- Après chaque étape : compiler (`./gradlew assembleDebug`) et pousser.
+- Après chaque étape : compiler (`./gradlew assembleDebug testDebugUnitTest`) et pousser. Release signé : `assembleRelease` avec keystore local hors dépôt (env `SOUNDLOGGER_KEYSTORE*`, voir README).
 
-## Tests souhaités
-- Nuit simulée en injectant une série de niveaux (pas d'AudioRecord réel) → vérifier détection, timestamps, événements tronqués en fin de session.
-- Service tué → relance, discontinuité marquée.
-- 8 h de données → vérifier volume (< 5 Mo pour 30 nuits, critère d'acceptation 6).
+## Tests
+- Tests unitaires en place (13) : nuits simulées → détection, timestamps, événements tronqués, Leq, pondération A vs table IEC 61672.
+- Smoke test : procédure + résultats dans `docs/TEST_SMOKE.md` (émulateur 36 min écran verrouillé ; vérifs sur Fairphone 3 réel).
+- Reste à faire sur device réel : ≥ 30 min en conditions réelles, test service tué → relance + discontinuité marquée, volume 30 nuits (mesuré ~7 Mo/nuit en Room, critère 6 corrigé en §8).
 
 ## Critères d'acceptation (synthèse)
 1. Session 8 h sans interruption, aucune donnée manquante non détectée.
