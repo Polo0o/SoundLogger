@@ -29,7 +29,10 @@ class SoundLevelMeter(
     // Offset de calibration par défaut (~micro de smartphone), réglable dans les
     // réglages. Propriété mutable : la calibration s'applique EN DIRECT (le service
     // et l'aperçu UI mettent à jour cette valeur quand le réglage change).
-    var calibrationOffsetDb: Double = 90.0
+    var calibrationOffsetDb: Double = 90.0,
+    // Plancher d'affichage en dB (0 dB SPL = seuil d'audition). -200 = mesure brute
+    // pour la calibration automatique (les dBFS peuvent être très négatifs).
+    private val floorDb: Double = 0.0
 ) {
     companion object {
         const val SAMPLE_RATE = 16_000
@@ -111,6 +114,6 @@ class SoundLevelMeter(
     }
 
     private fun toDb(amplitude: Double): Double =
-        // plancher à 0 dB : en silence numérique, 20*log10(tiny) partirait à -inf
-        if (amplitude <= 0.0) 0.0 else (20.0 * log10(amplitude) + calibrationOffsetDb).coerceAtLeast(0.0)
+        // plancher à floorDb : en silence numérique, 20*log10(tiny) partirait à -inf
+        if (amplitude <= 0.0) floorDb else (20.0 * log10(amplitude) + calibrationOffsetDb).coerceAtLeast(floorDb)
 }

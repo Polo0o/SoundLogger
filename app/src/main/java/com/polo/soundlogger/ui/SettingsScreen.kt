@@ -5,6 +5,9 @@ import android.net.Uri
 import android.os.PowerManager
 import android.provider.Settings
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -15,7 +18,9 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -37,7 +42,7 @@ fun SettingsScreen() {
     val repo = SettingsRepository.get(context)
 
     Column(
-        Modifier.fillMaxSize().padding(16.dp),
+        Modifier.fillMaxSize().padding(16.dp).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text("Réglages", fontSize = 22.sp)
@@ -96,6 +101,55 @@ fun SettingsScreen() {
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
+
+                // Calibration automatique : on entre le niveau ambiant lu sur une source
+                // externe (sonomètre), l'app mesure le Leq brut pendant 10 s et calcule
+                // l'offset à appliquer (spec §2.1).
+                var refText by remember { mutableStateOf("38") }
+                var calibrating by remember { mutableStateOf(false) }
+                var calibMsg by remember { mutableStateOf<String?>(null) }
+                val scope = rememberCoroutineScope()
+                OutlinedTextField(
+                    value = refText,
+                    onValueChange = { refText = it },
+                    label = { Text("Niveau ambiant lu sur le sonomètre (dB)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(Modifier.height(8.dp))
+                Button(
+                    enabled = !calibrating,
+                    onClick = {
+                        val ref = refText.toDoubleOrNull()
+                        if (ref == null) {
+                            calibMsg = "Entrez un niveau de référence valide (ex. 38)."
+                            return@Button
+                        }
+                        scope.launch {
+                            calibrating = true
+                            calibMsg = "Mesure du bruit ambiant sur 10 s…"
+                            val raw = com.polo.soundlogger.audio.AmbientMeasure.measureRawLeqDb(context, 10_000)
+                            calibrating = false
+                            if (raw == null) {
+                                calibMsg = "Mesure impossible (permission micro manquante ?)."
+                            } else {
+                                val offset = (ref - raw).coerceIn(60.0, 150.0)
+                                repo.update { copy(calibrationOffsetDb = offset) }
+                                calibMsg = String.format(
+                                    Locale.US,
+                                    "Leq brut mesuré : %.1f dBFS → offset appliqué : %.1f dB",
+                                    raw, offset
+                                )
+                            }
+                        }
+                    }
+                ) {
+                    Text(if (calibrating) "Mesure en cours (10 s)…" else "Calibrer automatiquement (10 s)")
+                }
+                calibMsg?.let {
+                    Spacer(Modifier.height(4.dp))
+                    Text(it, fontSize = 12.sp)
+                }
             }
         }
 
