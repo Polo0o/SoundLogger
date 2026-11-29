@@ -51,7 +51,7 @@ object RecordingServiceController {
 class RecordingService : Service() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private var meter: SoundLevelMeter? = null
+    @Volatile private var meter: SoundLevelMeter? = null
     private var detector: EventDetector? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private var nightId: Long = -1
@@ -117,6 +117,12 @@ class RecordingService : Service() {
                     calmDurationMs = settings.calmDurationMs
                 )
             ).apply { startSession(System.currentTimeMillis()) }
+            // Calibration appliquée en direct pendant la session (réglage modifié à chaud)
+            scope.launch {
+                SettingsRepository.get(applicationContext).settings.collect { s ->
+                    meter?.calibrationOffsetDb = s.calibrationOffsetDb
+                }
+            }
             meter = SoundLevelMeter(
                 windowMs = settings.windowMs,
                 calibrationOffsetDb = settings.calibrationOffsetDb

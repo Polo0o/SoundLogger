@@ -37,6 +37,8 @@ fun SettingsScreen() {
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text("Réglages", fontSize = 22.sp)
+        // Niveau ambiant en direct pour régler la calibration en la comparant à un sonomètre
+        LiveLevelText()
 
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -60,8 +62,8 @@ fun SettingsScreen() {
                 Text(String.format(Locale.US, "Calibration micro : %.1f dB", settings.calibrationOffsetDb))
                 Text(
                     "Offset appliqué aux mesures (dB SPL approximatif). Aide : placez le téléphone " +
-                        "à côté d'un sonomètre de référence, lancez une mesure, puis ajustez ce réglage " +
-                        "pour que les deux affichent la même valeur.",
+                        "à côté d'un sonomètre de référence, puis ajustez ce réglage pour que le niveau " +
+                        "ambiant affiché en direct ci-dessus coïncide avec le sonomètre.",
                     fontSize = 12.sp
                 )
                 Slider(

@@ -86,6 +86,7 @@ App Android qui enregistre le niveau sonore ambiant toute la nuit, détecte les 
 
 ### 4.4 Paramètres
 - Heures auto start/stop, fréquence d'échantillonnage (100–1000 ms), seuils de détection (assistés par un tutoriel guidé), calibration du micro, thème sombre (par défaut).
+- **Niveau ambiant en direct sans enregistrer** : l'écran d'accueil (et l'écran réglages) affichent le niveau courant en dB(A) dès que la permission micro est accordée, pour régler la calibration en la comparant à un sonomètre de référence. La calibration s'applique **en direct** (aussi pendant une session en cours).
 
 ## 5. Stockage et export
 

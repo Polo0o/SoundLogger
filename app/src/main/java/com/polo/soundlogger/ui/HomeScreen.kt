@@ -117,6 +117,9 @@ fun HomeScreen() {
             Text("SoundLogger", fontSize = 28.sp)
             Spacer(Modifier.height(8.dp))
             Text("Prêt à enregistrer la nuit.", fontSize = 14.sp)
+            Spacer(Modifier.height(8.dp))
+            // Niveau ambiant en direct (sans enregistrer) pour régler la calibration (spec §4.4)
+            LiveLevelText()
             // Rappel de la session programmée si active (spec §4.1)
             if (settings.autoStartEnabled) {
                 Spacer(Modifier.height(8.dp))

@@ -26,8 +26,10 @@ data class SoundLevel(
  */
 class SoundLevelMeter(
     private val windowMs: Int = 250,
-    // Offset de calibration par défaut (~micro de smartphone), réglable dans les réglages.
-    private val calibrationOffsetDb: Double = 90.0
+    // Offset de calibration par défaut (~micro de smartphone), réglable dans les
+    // réglages. Propriété mutable : la calibration s'applique EN DIRECT (le service
+    // et l'aperçu UI mettent à jour cette valeur quand le réglage change).
+    var calibrationOffsetDb: Double = 90.0
 ) {
     companion object {
         const val SAMPLE_RATE = 16_000
