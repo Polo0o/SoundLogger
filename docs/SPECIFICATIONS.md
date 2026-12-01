@@ -77,6 +77,12 @@ App Android qui enregistre le niveau sonore ambiant toute la nuit, détecte les 
   - couleur par plage (vert < 45, orange 45–60, rouge > 60 dB) ;
   - marqueurs sur les événements détectés.
 - Tapping un marqueur → détail de l'événement (heure, durée, max, courbe zoomée).
+- **Rapport HTML autonome généré automatiquement à l'arrêt de l'enregistrement** (fichier `night_YYYY-MM-DD.html`, stocké dans l'app, partageable depuis l'écran Rapport) :
+  - statistiques de la nuit : Leq global, min/max, L10/L50/L90, heure la plus bruyante ;
+  - liste des événements : **heure de début, durée, Leq moyen de l'événement, pic (dB max), écart au bruit moyen de la nuit**, événements tronqués marqués ;
+  - **graphe PNG de la nuit entière** (couleur par plage, marqueurs des événements) **embarqué dans le fichier** (base64) ;
+  - **graphe PNG par événement** (fenêtre événement ± 60 s, bornes de début/fin marquées) ;
+  - aucune ressource externe : le fichier s'ouvre tel quel dans n'importe quel navigateur.
 - Statistiques de la nuit :
   - Leq global, min/max, L10/L50/L90, heure la plus bruyante ;
   - **liste des événements** : heure de début, niveau sonore moyen de l'événement (Leq de l'événement), durée, et **écart au bruit moyen de la nuit** (ex. « 18 dB au-dessus de la moyenne de la nuit ») ;
@@ -90,14 +96,20 @@ App Android qui enregistre le niveau sonore ambiant toute la nuit, détecte les 
 ### 4.4 Paramètres
 - Heures auto start/stop, fréquence d'échantillonnage (100–1000 ms), seuils de détection (assistés par un tutoriel guidé), calibration du micro, thème sombre (par défaut).
 - **Niveau ambiant en direct sans enregistrer** : l'écran d'accueil (et l'écran réglages) affichent le niveau courant en dB(A) dès que la permission micro est accordée, pour régler la calibration en la comparant à un sonomètre de référence. La calibration s'applique **en direct** (aussi pendant une session en cours).
+- **Rapport et export automatiques** : activation du rapport HTML à l'arrêt ; activation séparée de l'export GitHub et de l'export WebDAV (voir §5), avec bouton « Tester la connexion » par cible et bouton « Générer / exporter la dernière nuit maintenant ».
 
 ## 5. Stockage et export
 
 - Base locale (Room/SQLite) : table `nights` (id, début, fin, Leq, stats JSON), `samples` (night_id, ts, leq, min, max) ou fichier binaire par nuit + index.
 - Rétention : suppression auto optionnelle au-delà de N nuits (défaut : illimité, ~80 Ko/nuit).
 - **Export par nuit** : CSV (timestamp ISO-8601, dB) + export des statistiques ; partage via intent Android (mail, Drive, etc.).
-- Nom de fichier : `night_YYYY-MM-DD.csv`.
-- Pas de cloud obligatoire ; tout est local (argument privacy).
+- **Rapport HTML autonome par nuit** (cf. §4.2), généré automatiquement à l'arrêt, partageable via intent.
+- Nom de fichier : `night_YYYY-MM-DD.csv` / `night_YYYY-MM-DD.html` (une nuit par date ; une session orpheline clôturée au redémarrage reçoit le même traitement).
+- **Export automatique à l'arrêt (optionnel, opt-in, désactivé par défaut)** : rapport HTML + CSV de la nuit poussés en tâche de fond (WorkManager, tâche unique par nuit, reprise sur échec réseau, backoff exponentiel) vers les cibles activées dans les Réglages :
+  - **GitHub** (API Contents `PUT /repos/{owner}/{repo}/contents/{path}`, PAT fine-grained limité au seul dépôt de données, droit Contents read/write ; dépôt privé recommandé, défaut `Polo0o/SoundLogger-data` ; chemins `nights/YYYY-MM-DD/night_YYYY-MM-DD.{html,csv}` ; le fichier distant est écrasé proprement via son SHA) ;
+  - **NAS Synology via WebDAV** (paquet « WebDAV Server » du DSM ; création récursive du dossier distant (MKCOL) puis PUT, authentification Basic ; même arborescence `nights/YYYY-MM-DD/`).
+  - Identifiants (token/PAT, compte/mot de passe WebDAV) stockés **localement** (SharedPreferences), jamais exportés ; chaque cible est testable depuis les Réglages.
+- Le cloud reste **optionnel** : sans configuration explicite, aucune donnée ne quitte l'appareil (argument privacy inchangé).
 
 ## 6. Non-buts (v1)
 
@@ -105,6 +117,7 @@ App Android qui enregistre le niveau sonore ambiant toute la nuit, détecte les 
 - Streaming/remote monitoring.
 - iOS.
 - Analyse fréquentielle avancée (spectrogramme).
+- Serveur central de collecte (l'export automatique se fait uniquement vers les dépôts/serveurs de l'utilisateur, hors télémétrie).
 
 ## 7. Choix techniques indicatifs
 
@@ -112,6 +125,8 @@ App Android qui enregistre le niveau sonore ambiant toute la nuit, détecte les 
 - `AudioRecord` 16 kHz/16 bits mono, fenêtre 250 ms, calcul RMS + pondération A.
 - Foreground service (type `microphone`), WorkManager pour sessions programmées.
 - Room + export CSV ; tracé de la courbe : **Canvas Compose maison** (`ui/NightChart.kt` : zoom/pan, couleur par plage, marqueurs) — le choix indicatif Vico/MPAndroidChart a été remplacé par un Canvas custom (zéro dépendance, contrôle total du rendu).
+- Rapport HTML autonome : graphes PNG rendus via `android.graphics` (Bitmap/Canvas), sous-échantillonnage 1 bucket/pixel pur JVM (`export/ChartDownsampler.kt`, testé), embarqués en base64.
+- Uploads de l'export auto : OkHttp (nécessaire pour MKCOL WebDAV, non supporté par `HttpURLConnection`).
 - Tests : mesure de nuit simulée (fichier WAV injecté), test service tué/redémarré, test volume de données.
 
 ## 8. Critères d'acceptation
@@ -126,3 +141,7 @@ App Android qui enregistre le niveau sonore ambiant toute la nuit, détecte les 
    < 5 Mo » était incohérent avec 115 200 points/nuit (même en binaire 4 octets/point = 13,8 Mo
    pour 30 nuits) ; critère corrigé en : **30 nuits de 8 h < 250 Mo** (et ~7 Mo/nuit). La
    rétention réglable (étape 5) permet de borner strictement.
+7. À l'arrêt d'une nuit, le rapport HTML autonome est généré automatiquement (fichier unique
+   s'ouvrant dans un navigateur, < 10 s) ; si un export auto est activé, rapport + CSV sont
+   poussés vers GitHub et/ou le NAS (reprise automatique en cas d'échec réseau, aucune donnée
+   envoyée sans activation explicite).

@@ -11,6 +11,10 @@ import kotlinx.coroutines.flow.StateFlow
  * - calibrationOffsetDb : offset de calibration du micro (dB), réglable
  *   finement avec un sonomètre de référence (spec §2.1)
  * - paramètres de détection d'événements (spec §3 / §4.1, invariants AGENTS.md)
+ * - reportEnabled : rapport HTML autonome généré à l'arrêt (spec §4.2/§5)
+ * - export auto opt-in (spec §5) : GitHub (API Contents) et/ou WebDAV Synology.
+ *   Identifiants stockés localement (privacy : aucune donnée ne quitte
+ *   l'appareil sans configuration explicite ; désactivé par défaut).
  */
 data class AppSettings(
     val windowMs: Int = 250,
@@ -24,7 +28,20 @@ data class AppSettings(
     val autoStartMinutes: Int = 23 * 60,
     val autoStopMinutes: Int = 7 * 60,
     /** 0 = illimité (défaut, spec §5). */
-    val retentionNights: Int = 0
+    val retentionNights: Int = 0,
+    /** Rapport HTML autonome à l'arrêt de l'enregistrement (spec §4.2). */
+    val reportEnabled: Boolean = true,
+    /** Export auto GitHub (opt-in) : dépôt par défaut recommandé privé. */
+    val githubEnabled: Boolean = false,
+    val githubOwner: String = "Polo0o",
+    val githubRepo: String = "SoundLogger-data",
+    val githubBranch: String = "main",
+    val githubToken: String = "",
+    /** Export auto NAS Synology via WebDAV (opt-in). */
+    val webdavEnabled: Boolean = false,
+    val webdavUrl: String = "",
+    val webdavUser: String = "",
+    val webdavPassword: String = ""
 )
 
 class SettingsRepository private constructor(context: Context) {
@@ -50,6 +67,16 @@ class SettingsRepository private constructor(context: Context) {
             putInt(KEY_AUTO_START, next.autoStartMinutes)
             putInt(KEY_AUTO_STOP, next.autoStopMinutes)
             putInt(KEY_RETENTION, next.retentionNights)
+            putBoolean(KEY_REPORT_ENABLED, next.reportEnabled)
+            putBoolean(KEY_GH_ENABLED, next.githubEnabled)
+            putString(KEY_GH_OWNER, next.githubOwner)
+            putString(KEY_GH_REPO, next.githubRepo)
+            putString(KEY_GH_BRANCH, next.githubBranch)
+            putString(KEY_GH_TOKEN, next.githubToken)
+            putBoolean(KEY_WEBDAV_ENABLED, next.webdavEnabled)
+            putString(KEY_WEBDAV_URL, next.webdavUrl)
+            putString(KEY_WEBDAV_USER, next.webdavUser)
+            putString(KEY_WEBDAV_PASSWORD, next.webdavPassword)
             apply()
         }
     }
@@ -66,7 +93,17 @@ class SettingsRepository private constructor(context: Context) {
         autoStartEnabled = prefs.getBoolean(KEY_AUTO_ENABLED, false),
         autoStartMinutes = prefs.getInt(KEY_AUTO_START, 23 * 60),
         autoStopMinutes = prefs.getInt(KEY_AUTO_STOP, 7 * 60),
-        retentionNights = prefs.getInt(KEY_RETENTION, 0)
+        retentionNights = prefs.getInt(KEY_RETENTION, 0),
+        reportEnabled = prefs.getBoolean(KEY_REPORT_ENABLED, true),
+        githubEnabled = prefs.getBoolean(KEY_GH_ENABLED, false),
+        githubOwner = prefs.getString(KEY_GH_OWNER, "Polo0o") ?: "Polo0o",
+        githubRepo = prefs.getString(KEY_GH_REPO, "SoundLogger-data") ?: "SoundLogger-data",
+        githubBranch = prefs.getString(KEY_GH_BRANCH, "main") ?: "main",
+        githubToken = prefs.getString(KEY_GH_TOKEN, "") ?: "",
+        webdavEnabled = prefs.getBoolean(KEY_WEBDAV_ENABLED, false),
+        webdavUrl = prefs.getString(KEY_WEBDAV_URL, "") ?: "",
+        webdavUser = prefs.getString(KEY_WEBDAV_USER, "") ?: "",
+        webdavPassword = prefs.getString(KEY_WEBDAV_PASSWORD, "") ?: ""
     )
 
     companion object {
@@ -82,6 +119,16 @@ class SettingsRepository private constructor(context: Context) {
         private const val KEY_AUTO_START = "auto_start_minutes"
         private const val KEY_AUTO_STOP = "auto_stop_minutes"
         private const val KEY_RETENTION = "retention_nights"
+        private const val KEY_REPORT_ENABLED = "report_enabled"
+        private const val KEY_GH_ENABLED = "github_enabled"
+        private const val KEY_GH_OWNER = "github_owner"
+        private const val KEY_GH_REPO = "github_repo"
+        private const val KEY_GH_BRANCH = "github_branch"
+        private const val KEY_GH_TOKEN = "github_token"
+        private const val KEY_WEBDAV_ENABLED = "webdav_enabled"
+        private const val KEY_WEBDAV_URL = "webdav_url"
+        private const val KEY_WEBDAV_USER = "webdav_user"
+        private const val KEY_WEBDAV_PASSWORD = "webdav_password"
 
         @Volatile private var instance: SettingsRepository? = null
 

@@ -6,12 +6,14 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Card
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -22,22 +24,28 @@ import com.polo.soundlogger.data.Event
 import com.polo.soundlogger.data.Night
 import com.polo.soundlogger.data.NightStats
 import com.polo.soundlogger.data.Sample
+import com.polo.soundlogger.export.HtmlReportGenerator
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Rapport du matin (spec §4.2) : courbe du Leq (zoom/pan, couleur par plage,
  * marqueurs d'événements), statistiques (Leq, min/max, L10/L50/L90, heure la plus
  * bruyante), liste des événements tapables, comparaison au Leq moyen des nuits
- * précédentes.
+ * précédentes. Le rapport HTML autonome (généré à l'arrêt, spec §5) est
+ * partageable depuis cet écran.
  */
 @Composable
 fun NightReportScreen() {
     val context = LocalContext.current
     var report by remember { mutableStateOf<Report?>(null) }
     var selectedEvent by remember { mutableStateOf<Event?>(null) }
+    val shareScope = rememberCoroutineScope()
 
     LaunchedEffect(Unit) {
         val dao = AppDatabase.get(context).nightDao()
@@ -78,6 +86,16 @@ fun NightReportScreen() {
         item {
             Text("Rapport — nuit du ${dateFmt.format(Instant.ofEpochMilli(r.night.startTime))}", fontSize = 20.sp)
             if (r.night.endTime == null) Text("(session en cours)", fontSize = 12.sp)
+            // Partage du rapport HTML autonome (généré à l'arrêt, spec §5) —
+            // régénération à la volée pour être sûr du contenu à jour.
+            OutlinedButton(onClick = {
+                shareScope.launch {
+                    val file = withContext(Dispatchers.IO) {
+                        HtmlReportGenerator.generate(context, r.night, r.samples, r.events, r.stats)
+                    }
+                    HtmlReportGenerator.share(context, file)
+                }
+            }) { Text("Partager le rapport HTML") }
         }
         item {
             Card(Modifier.fillMaxWidth()) {
