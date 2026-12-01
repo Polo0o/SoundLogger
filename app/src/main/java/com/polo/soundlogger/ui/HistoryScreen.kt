@@ -1,5 +1,6 @@
 package com.polo.soundlogger.ui
 
+import android.widget.Toast
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -27,16 +28,25 @@ import com.polo.soundlogger.data.AppDatabase
 import com.polo.soundlogger.data.Night
 import com.polo.soundlogger.data.Sample
 import com.polo.soundlogger.export.CsvExporter
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
+/** Pagination de l'export CSV (mémoire bornée, cf. correctif crash export v0.1.0). */
+private const val EXPORT_PAGE_SIZE = 5_000
+
+/** Sparklines : ~500 points max par nuit, chargés par pages. */
+private const val SPARK_POINTS = 500
+private const val SPARK_PAGE_SIZE = 10_000
+
 /**
  * Historique multi-nuits (spec §4.3) : une ligne par nuit (date, Leq, nb
  * d'événements, durée, sparkline), avec renommage, suppression et export CSV.
- * (Pas de comparaison superposée de plusieurs nuits : retiré des specs.)
+ * (Pas de comparaison superposée de plusieurs nuits : retirée des specs.)
  */
 @Composable
 fun HistoryScreen() {
@@ -53,10 +63,31 @@ fun HistoryScreen() {
             val dao = AppDatabase.get(context).nightDao()
             val list = dao.allNights()
             nights = list
-            // sparkline : un échantillon sur 20 pour ne pas charger toute la nuit
-            sparks = list.associate { n ->
-                n.id to dao.samplesOfNight(n.id).filterIndexed { i, _ -> i % 20 == 0 }
+            // Sparkline : paginée + décimée (~500 points/nuit), mémoire bornée.
+            // (v0.1.0 chargeait chaque nuit entière pour n'en garder 1/20.)
+            val newSparks = HashMap<Long, List<Sample>>()
+            for (n in list) {
+                val total = dao.countSamplesOfNight(n.id)
+                if (total == 0) {
+                    newSparks[n.id] = emptyList()
+                    continue
+                }
+                val step = maxOf(1, total / SPARK_POINTS)
+                val pts = ArrayList<Sample>(total / step + 2)
+                var offset = 0
+                var index = 0
+                while (offset < total) {
+                    val page = dao.samplesOfNightPage(n.id, SPARK_PAGE_SIZE, offset)
+                    if (page.isEmpty()) break
+                    for (s in page) {
+                        if (index % step == 0) pts += s
+                        index++
+                    }
+                    offset += page.size
+                }
+                newSparks[n.id] = pts
             }
+            sparks = newSparks
         }
     }
     LaunchedEffect(Unit) { reload() }
@@ -99,18 +130,43 @@ fun HistoryScreen() {
                     )
                     Sparkline(samples, Modifier.fillMaxWidth().height(48.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        // Export CSV paginé (correctif crash v0.1.0) : la nuit n'est
+                        // jamais chargée en entier, le CSV est écrit page par page
+                        // sur Dispatchers.IO, et une erreur affiche un message au
+                        // lieu de faire crasher l'app.
                         OutlinedButton(onClick = {
                             scope.launch {
-                                val dao = AppDatabase.get(context).nightDao()
-                                val s = dao.samplesOfNight(night.id)
-                                val f = CsvExporter.export(context, night, s)
-                                CsvExporter.share(context, f)
+                                try {
+                                    val file = withContext(Dispatchers.IO) {
+                                        val dao = AppDatabase.get(context).nightDao()
+                                        val f = CsvExporter.create(context, night)
+                                        var offset = 0
+                                        while (true) {
+                                            val page = dao.samplesOfNightPage(
+                                                night.id, EXPORT_PAGE_SIZE, offset
+                                            )
+                                            if (page.isEmpty()) break
+                                            CsvExporter.append(context, f, page)
+                                            offset += page.size
+                                        }
+                                        f
+                                    }
+                                    CsvExporter.share(context, file)
+                                } catch (e: Exception) {
+                                    Toast.makeText(
+                                        context,
+                                        "Échec de l'export : " + (e.message ?: e.javaClass.simpleName),
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                }
                             }
                         }) { Text("Export CSV") }
                         OutlinedButton(onClick = { toRename = night; renameText = night.label ?: "" }) {
                             Text("Renommer")
                         }
-                        OutlinedButton(onClick = { toDelete = night }) { Text("Supprimer") }
+                        OutlinedButton(onClick = { toDelete = night }) {
+                            Text("Supprimer")
+                        }
                     }
                 }
             }

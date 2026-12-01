@@ -82,8 +82,22 @@ interface NightDao {
     @Query("SELECT * FROM Night WHERE endTime IS NULL ORDER BY startTime DESC LIMIT 1")
     suspend fun latestOpenNight(): Night?
 
+    /**
+     * Toute la nuit en mémoire : à réserver aux traitements ponctuels (stats de
+     * fin de session). Pour l'export CSV et les sparklines, préférer les
+     * requêtes paginées ci-dessous : une nuit de 8 h à 250 ms = ~115 000 lignes,
+     * et le chargement d'un bloc a causé le crash de l'export v0.1.0.
+     */
     @Query("SELECT * FROM Sample WHERE nightId = :nightId ORDER BY ts")
     suspend fun samplesOfNight(nightId: Long): List<Sample>
+
+    /** Nombre de samples d'une nuit (pour paginer l'export/sparkline). */
+    @Query("SELECT COUNT(*) FROM Sample WHERE nightId = :nightId")
+    suspend fun countSamplesOfNight(nightId: Long): Int
+
+    /** Page de samples : mémoire bornée (une fenêtre curseur à la fois). */
+    @Query("SELECT * FROM Sample WHERE nightId = :nightId ORDER BY ts LIMIT :limit OFFSET :offset")
+    suspend fun samplesOfNightPage(nightId: Long, limit: Int, offset: Int): List<Sample>
 
     @Query("SELECT * FROM events WHERE nightId = :nightId ORDER BY startMs")
     suspend fun eventsOfNight(nightId: Long): List<Event>
