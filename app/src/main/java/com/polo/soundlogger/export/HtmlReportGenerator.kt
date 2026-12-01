@@ -59,7 +59,7 @@ object HtmlReportGenerator {
         events: List<Event>,
         stats: NightStats.Stats?
     ): File {
-        val date = LocalDate.ofInstant(Instant.ofEpochMilli(night.startTime), ZoneId.systemDefault())
+        val date = Instant.ofEpochMilli(night.startTime).atZone(ZoneId.systemDefault()).toLocalDate()
         val dir = File(context.filesDir, "reports").apply { mkdirs() }
         val file = File(dir, "night_" + date + ".html")
         file.writeText(buildHtml(night, samples, events, stats))

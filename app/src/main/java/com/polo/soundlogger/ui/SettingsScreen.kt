@@ -385,9 +385,7 @@ fun SettingsScreen() {
                             exportMsg = "Aucune nuit clôturée à générer/exporter."
                         } else {
                             AutoExportWorker.enqueue(context, last.id)
-                            val date = LocalDate.ofInstant(
-                                Instant.ofEpochMilli(last.startTime), ZoneId.systemDefault()
-                            )
+                            val date = Instant.ofEpochMilli(last.startTime).atZone(ZoneId.systemDefault()).toLocalDate()
                             exportMsg = "Tâche lancée pour la nuit du $date (rapport, puis export si activé)."
                         }
                     }

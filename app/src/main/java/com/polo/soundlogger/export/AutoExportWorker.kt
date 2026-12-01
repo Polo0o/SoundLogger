@@ -53,7 +53,7 @@ class AutoExportWorker(appContext: Context, params: WorkerParameters) :
         if (!exportEnabled) return Result.success()
 
         // Arborescence distante commune aux deux cibles : nights/YYYY-MM-DD/
-        val date = LocalDate.ofInstant(Instant.ofEpochMilli(night.startTime), ZoneId.systemDefault())
+        val date = Instant.ofEpochMilli(night.startTime).atZone(ZoneId.systemDefault()).toLocalDate()
         val remoteDir = "nights/" + date
         val errors = mutableListOf<String>()
 
