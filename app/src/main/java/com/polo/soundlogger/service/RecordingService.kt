@@ -23,6 +23,7 @@ import com.polo.soundlogger.data.Sample
 import com.polo.soundlogger.data.SettingsRepository
 import com.polo.soundlogger.detection.DetectionConfig
 import com.polo.soundlogger.detection.EventDetector
+import com.polo.soundlogger.export.AutoExportWorker
 import java.util.Locale
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -47,6 +48,7 @@ object RecordingServiceController {
  * Foreground service de type microphone (spec §2.3) : mesure pendant toute la
  * nuit, écran verrouillé, wake lock partiel, notification permanente.
  * Alimente la détection d'événements (spec §3) et persiste samples + événements.
+ * À l'arrêt : rapport HTML + export auto via AutoExportWorker (spec §4.2/§5).
  */
 class RecordingService : Service() {
 
@@ -106,6 +108,8 @@ class RecordingService : Service() {
                 } else {
                     dao.finishNight(orphan.id, System.currentTimeMillis())
                 }
+                // Nuit orpheline clôturée : rapport/export auto également (spec §5).
+                AutoExportWorker.enqueue(applicationContext, orphan.id)
             }
             nightId = dao.insertNight(Night(startTime = System.currentTimeMillis()))
             detector = EventDetector(
@@ -187,6 +191,11 @@ class RecordingService : Service() {
                 if (retention > 0) {
                     dao.allNights().drop(retention).forEach { dao.deleteNightCascade(it.id) }
                 }
+                // Rapport HTML auto + export GitHub/WebDAV à l'arrêt (spec §4.2/§5) :
+                // tâche de fond WorkManager, unique par nuit (idempotente), reprise
+                // automatique sur échec réseau. Sans export configuré, le rapport
+                // reste purement local (privacy).
+                AutoExportWorker.enqueue(applicationContext, id)
             }
         }
         detector = null
