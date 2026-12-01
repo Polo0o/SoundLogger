@@ -9,7 +9,6 @@ import java.io.BufferedWriter
 import java.io.File
 import java.io.FileWriter
 import java.time.Instant
-import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Locale
 
@@ -31,7 +30,8 @@ object CsvExporter {
 
     /** Fichier CSV cible (écrasé s'il existe) + écriture de l'entête. */
     fun create(context: Context, night: Night): File {
-        val date = LocalDate.ofInstant(Instant.ofEpochMilli(night.startTime), ZoneId.systemDefault())
+        // LocalDate.ofInstant exige l'API 34 ; minSdk 29 -> atZone().toLocalDate().
+        val date = Instant.ofEpochMilli(night.startTime).atZone(ZoneId.systemDefault()).toLocalDate()
         val dir = File(context.filesDir, "exports").apply { mkdirs() }
         val file = File(dir, "night_" + date + ".csv")
         file.writeText(HEADER + System.lineSeparator())

@@ -152,7 +152,10 @@ fun HistoryScreen() {
                                         f
                                     }
                                     CsvExporter.share(context, file)
-                                } catch (e: Exception) {
+                                } catch (e: Throwable) {
+                                    // Throwable (et pas seulement Exception) : un
+                                    // OutOfMemoryError résiduel doit afficher le Toast,
+                                    // pas crasher l'app (correctif crash v0.1.0).
                                     Toast.makeText(
                                         context,
                                         "Échec de l'export : " + (e.message ?: e.javaClass.simpleName),
