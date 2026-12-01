@@ -77,6 +77,54 @@ et wake lock actif.
 - Reste à faire en conditions réelles de nuit : session ≥ 30 min téléphone branché, écran
   verrouillé, contrôle des discontinuités > 1 s (commande `run-as` ci-dessus).
 
+## Vérifications PR #2 + PR #1 sur Fairphone 3 réel (01/12/2026, Android 13, adb `A209Q5V10201`)
+
+Branches `fix/export-csv-crash` (PR #2) et `feat/rapport-export-auto` (PR #1), mergées
+respectivement en `1af4e8a` et `1243da2`. Build `./gradlew assembleDebug testDebugUnitTest`
+OK (13 puis 18 tests, 0 échec) avec JDK 21 (`org.gradle.java.home`, le JRE headless
+système n'a pas `jlink`).
+
+### PR #2 — crash export CSV (v0.1.0)
+- **Cause réelle (logcat `AndroidRuntime:E` au tap) : PAS un OOM** —
+  `java.lang.NoSuchMethodError: LocalDate.ofInstant(Instant, ZoneId)` dans
+  `CsvExporter.create` (méthode API 34, FP3 = API 33). Le `catch (Exception)` ne
+  couvrait pas cette `Error` → crash immédiat. Corrigé en `atZone().toLocalDate()`
+  + `catch (Throwable)` (commit `3c9bf59`).
+- Après fix, export sur la vraie nuit du 29/11 (8 h 52, **127 808 échantillons**) :
+  **aucun crash**, processus vivant, `files/exports/night_2026-11-29.csv` =
+  **4 984 548 octets (~5 Mo)**, 127 809 lignes, entête `timestamp,leq_db,min_db,max_db`,
+  timestamps ISO-8601, décimales en `Locale.US` → **réimportable tel quel dans un
+  tableur (critère 5)** ; fichier proposé dans la **feuille de partage**.
+- Écran Historique fluide avec sparklines paginées (~500 pts/nuit), scroll OK, aucun crash.
+
+### PR #1 — rapport HTML auto + export auto GitHub / WebDAV
+- Fix compile/test : assertion erronée dans `ChartDownsamplerTest` (pic attendu 39.0,
+  réel 40.0 = maxDb du dernier sample) ; `LocalDate.ofInstant` (API 34) remplacé dans
+  `AutoExportWorker`/`HtmlReportGenerator`/`SettingsScreen` (même crash NoSuchMethodError
+  sur API 33, confirmé par `WM-WorkerWrapper` à l'arrêt) ; `usesCleartextTraffic=true`
+  ajouté (sinon `CLEARTEXT communication ... not permitted` bloque le WebDAV HTTP LAN).
+- Arrêt d'un enregistrement de 1 min 22 s (985 échantillons) →
+  **`files/reports/night_2026-12-01.html` (22 599 o) généré automatiquement** par
+  `AutoExportWorker` (WorkManager, result SUCCESS). HTML autonome : 1 graphe PNG
+  embarqué en base64, 0 script/lien externe ; rendu vérifié dans Chromium headless
+  (stats Leq/min/max/L10/L50/L90, courbe, section événements).
+- Écran Rapport : bouton **« Partager le rapport HTML »** → feuille de partage avec
+  `night_2026-12-01.html`. OK.
+- Export **GitHub** (dépôt privé `Polo0o/SoundLogger-data`, test connexion :
+  « OK — dépôt accessible avec ce token ») → « Générer / exporter la dernière nuit
+  maintenant » → `nights/2026-12-01/night_2026-12-01.html` (22 599 o) +
+  `night_2026-12-01.csv` (12 862 o) présents via l'API Contents. OK.
+  Note : PAT fine-grained non créable via l'API avec le token classique dispo
+  (POST /user/personal-access-tokens → 404) ; test fait avec le PAT classique du
+  compte, à remplacer par un fine-grained limité au dépôt (Contents read/write).
+- Export **NAS Synology (WebDAV)** : aucun NAS joignable depuis ce réseau (scan
+  10.153.39.0/24 ports 5000/5001/5005/5006 : rien) → test contre un serveur WebDAV
+  local (python, port 5005) : test connexion OK (PUT `soundlogger_test.txt`),
+  puis export → `MKCOL /SoundLogger/nights/2026-12-01` +
+  `PUT night_2026-12-01.{html,csv}` (201). OK. À revalider sur un vrai DSM.
+- Nuit réelle programmée 23 h → 7 h (auto start/stop) activée sur le FP3 pour
+  valider le rapport auto du lendemain matin sans intervention.
+
 ## Note calibration (étape 1)
 
 Placer le téléphone à côté d'un sonomètre de référence, lire les deux valeurs,
