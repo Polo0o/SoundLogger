@@ -49,7 +49,9 @@ class ChartDownsamplerTest {
         val samples = (0 until 10).map { sample(it * 100L, 30.0 + it, 31.0 + it) }
         val b = ChartDownsampler.buckets(samples, 0, 1000, 10)
         assertEquals(10, b.size)
-        assertEquals(39.0, b[9].peakDb, 0.01)
+        // dernier sample (i=9) : leq 39.0, max 40.0 -> pic du bucket = 40.0
+        assertEquals(40.0, b[9].peakDb, 0.01)
+        assertEquals(39.0, b[9].leqDb, 0.01)
         assertEquals(0f, b[0].startX, 0.001f)
         assertEquals(10f, b[9].endX, 0.001f)
     }
